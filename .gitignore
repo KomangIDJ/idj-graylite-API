@@ -1,0 +1,10 @@
+/.env
+/vendor/
+/storage/keys/*
+!/storage/keys/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/rate_limit/
+/storage/auth/
+/.phpunit.cache/
+/.phpunit.result.cache
