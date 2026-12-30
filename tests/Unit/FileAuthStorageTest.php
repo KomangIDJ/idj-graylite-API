@@ -15,8 +15,6 @@ use App\Auth\Repositories\FileAuthCodeRepository;
 use App\Auth\Repositories\FileClientRepository;
 use App\Auth\Repositories\FileRefreshTokenRepository;
 use App\Core\Application;
-use App\Core\ArraySessionStore;
-use App\Core\SessionStoreInterface;
 use App\Exceptions\ConfigurationException;
 use App\Repositories\ErpUserRepositoryInterface;
 use App\Repositories\FileLoginAttemptRepository;
@@ -304,13 +302,11 @@ final class FileAuthStorageTest extends TestCase
             ],
         ]);
 
-        $session = new ArraySessionStore();
         $container = $buildContainer($config, $basePath, [
             ErpUserRepositoryInterface::class => new InMemoryErpUserRepository([
                 ['id' => '42', 'username' => 'jane', 'password' => 'stored-hash', 'active' => true],
             ]),
             PasswordVerifier::class => new FakePasswordVerifier('correct-password', 'stored-hash'),
-            SessionStoreInterface::class => $session,
             RateLimiterInterface::class => new InMemoryRateLimiter(1000),
         ]);
 

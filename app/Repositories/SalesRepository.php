@@ -94,13 +94,16 @@ class SalesRepository
             . '[kuantitas], [revenue_bruto], [diskon], [revenue_netto], '
             . '[cust_id], [cust_id2], [cust_id3]';
 
+        $orderBySql = $sortBy === 'so_id'
+            ? sprintf('[so_id] %s', $sortDir)
+            : sprintf('[%s] %s, [so_id] ASC', $sortBy, $sortDir);
+
         $dataSql = sprintf(
-            'SELECT %s FROM %s(?, ?)%s ORDER BY [%s] %s, [so_id] ASC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY',
+            'SELECT %s FROM %s(?, ?)%s ORDER BY %s OFFSET ? ROWS FETCH NEXT ? ROWS ONLY',
             $columnsList,
             self::FUNCTION_NAME,
             $whereSql,
-            $sortBy,
-            $sortDir
+            $orderBySql
         );
 
         $dataBindings = $bindings;

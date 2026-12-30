@@ -16,7 +16,6 @@ use App\Auth\Repositories\FileRefreshTokenRepository;
 use App\Auth\Repositories\RefreshTokenRepository;
 use App\Auth\Repositories\ScopeRepository;
 use App\Auth\TokenRevocationService;
-use App\Controllers\AuthorizeController;
 use App\Controllers\HealthController;
 use App\Controllers\HomeController;
 use App\Controllers\LoginController;
@@ -29,10 +28,7 @@ use App\Repositories\SalesRepository;
 use App\Services\SalesService;
 use App\Core\Config;
 use App\Core\Container;
-use App\Core\CsrfTokenManager;
 use App\Core\Database;
-use App\Core\NativeSessionStore;
-use App\Core\SessionStoreInterface;
 use App\Exceptions\ConfigurationException;
 use App\Repositories\ErpUserRepository;
 use App\Repositories\ErpUserRepositoryInterface;
@@ -74,11 +70,6 @@ return static function (Config $config, string $basePath, array $overrides = [])
 
     $container->singleton(Database::class, static fn (): Database => new Database($config));
     $container->singleton(Paginator::class, static fn (): Paginator => new Paginator());
-    $container->singleton(CsrfTokenManager::class, static fn (): CsrfTokenManager => new CsrfTokenManager());
-    $container->singleton(
-        SessionStoreInterface::class,
-        static fn (): SessionStoreInterface => new NativeSessionStore()
-    );
     $container->singleton(
         RateLimiterInterface::class,
         static fn (): RateLimiterInterface => new FileRateLimiter(
@@ -122,7 +113,7 @@ return static function (Config $config, string $basePath, array $overrides = [])
     );
     $container->singleton(
         SalesRepository::class,
-        static fn (Container $c): SalesRepository => new SalesRepository($c->get(Database::class)->getConnection())
+        static fn (Container $c): SalesRepository => new SalesRepository($c->get(Database::class)->connection())
     );
     $container->singleton(
         SalesService::class,
@@ -235,14 +226,6 @@ return static function (Config $config, string $basePath, array $overrides = [])
         static fn (Container $c): UsersController => new UsersController(
             $c->get(UsersService::class),
             $c->get(Paginator::class)
-        )
-    );
-    $container->singleton(
-        AuthorizeController::class,
-        static fn (Container $c): AuthorizeController => new AuthorizeController(
-            $c->get(AuthorizationServer::class),
-            $c->get(SessionStoreInterface::class),
-            $c->get(UsersService::class)
         )
     );
     $container->singleton(

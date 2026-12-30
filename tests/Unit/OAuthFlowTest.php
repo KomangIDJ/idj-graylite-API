@@ -9,10 +9,7 @@ use App\Auth\PasswordVerifier;
 use App\Auth\Repositories\ScopeRepository;
 use App\Auth\TokenRevocationService;
 use App\Core\Application;
-use App\Core\ArraySessionStore;
 use App\Core\Config;
-use App\Core\CsrfTokenManager;
-use App\Core\SessionStoreInterface;
 use App\Repositories\ErpUserRepositoryInterface;
 use App\Repositories\LoginAttemptRepositoryInterface;
 use App\Support\InMemoryRateLimiter;
@@ -54,7 +51,6 @@ final class OAuthFlowTest extends TestCase
     private InMemoryErpUserRepository $users;
     private InMemoryLoginAttemptRepository $loginAttempts;
     private FakePasswordVerifier $passwordVerifier;
-    private ArraySessionStore $session;
     private OAuthFactory $oauthFactory;
 
     protected function setUp(): void
@@ -73,7 +69,6 @@ final class OAuthFlowTest extends TestCase
         ]);
         $this->loginAttempts = new InMemoryLoginAttemptRepository();
         $this->passwordVerifier = new FakePasswordVerifier(self::PASSWORD, 'stored-hash');
-        $this->session = new ArraySessionStore();
 
         $this->oauthFactory = new OAuthFactory(
             $this->config,
@@ -94,7 +89,6 @@ final class OAuthFlowTest extends TestCase
             ErpUserRepositoryInterface::class => $this->users,
             PasswordVerifier::class => $this->passwordVerifier,
             LoginAttemptRepositoryInterface::class => $this->loginAttempts,
-            SessionStoreInterface::class => $this->session,
             RateLimiterInterface::class => new InMemoryRateLimiter(1000000),
             OAuthFactory::class => $this->oauthFactory,
             DbClientRepository::class => $this->clients,

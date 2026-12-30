@@ -1,13 +1,12 @@
 # ERP Read API
 
-Native PHP 8.3+ REST API that lets authenticated front-end applications read ERP data from
-Azure SQL / SQL Server without direct database access. This repository currently contains the
-**baseline only**: database connectivity, OAuth 2.0 Authorization Code + PKCE, a login form,
-pagination, a consistent error format, logging, health check and tests. ERP business endpoints
-are intentionally not included.
+Native PHP 8.3+ REST API that lets authenticated front-end and backend clients read ERP data from
+Azure SQL / SQL Server without direct database access. It provides database connectivity, 1-step
+JSON login issuing RS256 OAuth 2.0 bearer + refresh tokens, token refresh and revocation,
+pagination, a consistent error format, structured logging, health check, read-only user endpoints,
+and a read-only sales report endpoint.
 
-The authoritative requirements and coding rules are in
-[`docs/project_brief.md`](docs/project_brief.md) and [`agents.md`](agents.md).
+The coding rules are in [`AGENTS.md`](AGENTS.md) (and [`agents.md`](agents.md)).
 
 ## Requirements
 
@@ -58,28 +57,25 @@ integration tests still require the extension.
    The keys are generated once and must never be committed. `--force` overwrites existing keys,
    which invalidates all previously issued tokens.
 
-4. Review and run the SQL scripts manually. **The application never runs DDL or DML itself.**
+4. Choose auth state storage (`database` or `file`):
 
-   - `database/scripts/001_create_auth_schema.sql` creates the `[Auth]` schema and its tables.
-   - `database/scripts/002_grants.sql` grants read/write on `[Auth]` and read-only `SELECT` on
-     the confirmed ERP user columns. Replace the placeholders before running it. Never grant
-     permissions to the admin account.
+   - **Database mode (`AUTH_STORAGE=database`, default):** Review and run the SQL scripts manually
+     (**the application never runs DDL or DML itself**):
+     - `database/scripts/001_create_auth_schema.sql` creates the `[Auth]` schema and its tables.
+     - `database/scripts/002_grants.sql` grants read/write on `[Auth]` and read-only `SELECT` on
+       the confirmed ERP user columns.
+     - Register an OAuth client in `[Auth].[clients]` (for example `client_id = 'frontend'`,
+       `is_confidential = 0`, `is_active = 1`).
+   - **File mode (`AUTH_STORAGE=file`, `local`/`testing` only):** Stores OAuth clients, tokens,
+     and login attempts as JSON files under `storage/auth/` without creating `[Auth]` tables
+     (ERP user reads and sales reports still query SQL Server read-only). Seed the default public
+     client (`storage/auth/clients.json`, `0600`, git-ignored) with:
 
-5. Register an OAuth client (manually in the `[Auth]` tables; never commit real secrets):
+     ```bash
+     php scripts/seed-file-auth.php
+     ```
 
-   ```sql
-   INSERT INTO [Auth].[clients] ([client_id], [name], [secret_hash], [is_confidential], [is_active])
-   VALUES (N'frontend', N'Frontend App', NULL, 0, 1);
-
-   INSERT INTO [Auth].[client_redirect_uris] ([client_id], [redirect_uri])
-   VALUES (N'frontend', N'https://app.example.com/callback');
-   ```
-
-   Public browser/mobile clients set `is_confidential = 0` and `secret_hash = NULL`. Confidential
-   clients set `is_confidential = 1` and store a `password_hash()` output in `secret_hash`
-   (for example `php -r 'echo password_hash($argv[1], PASSWORD_DEFAULT), PHP_EOL;' -- 'secret'`).
-
-6. The ERP user column mapping for `[System].[user.management]` is:
+5. The ERP user column mapping for `[System].[user.management]` is:
 
    ```dotenv
    ERP_USERS_ID_COLUMN=user_id
@@ -88,39 +84,19 @@ integration tests still require the extension.
    ERP_USERS_ACTIVE_COLUMN=is_active
    ```
 
-   Login uses `user_login` (for example `nisaa`, `febi`, `General`, `IT Staff`), and the API
-   exposes `user_id` as the stable identifier. The login form posts the field `user_login`
-   (`POST /login`: `_csrf`, `user_login`, `password`, `next`); the legacy `username` field name
-   is still accepted as an alias. Leave the values empty to disable ERP lookups with
-   a configuration error. Password checking lives in `app/Auth/PasswordVerifier.php`: it hashes
-   the submitted password as UTF-8 bytes with unsalted SHA-1 and compares it in constant time
-   against `user_password` (raw 20-byte, 40-character hex, or `0x`-prefixed hex). Confirm this
-   assumption against a real ERP credential and plan a stronger hash upgrade if possible.
+   Login uses `user_login` (or `username` as an alias) and `password`, and exposes `user_id` as
+   the stable user identifier. Password verification lives in `app/Auth/PasswordVerifier.php`:
+   it hashes the submitted password as UTF-8 bytes with unsalted SHA-1 and compares in constant
+   time against `user_password` (raw 20-byte, 40-character hex, or `0x`-prefixed hex).
 
-7. Run locally:
+6. Run locally:
 
    ```bash
    php -S localhost:8000 -t public public/index.php
    ```
 
-### Local dev without `[Auth]` tables (`AUTH_STORAGE=file`)
-
-If you cannot create the `[Auth]` schema in your local/dev database yet, you can store OAuth clients,
-codes, tokens and login attempts as JSON files under `storage/auth/` (ERP user reads still query
-Azure SQL read-only):
-
-1. Set `AUTH_STORAGE=file` in `.env` (allowed only when `APP_ENV=local` or `APP_ENV=testing`;
-   `production` fails closed).
-2. Seed a local public OAuth client (`storage/auth/clients.json`, `0600`, git-ignored):
-
-   ```bash
-   php scripts/seed-file-auth.php --redirect-uri=https://app.example.com/callback
-   ```
-
-   Or set `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_NAME` and `OAUTH_REDIRECT_URI` in `.env` and run
-   `php scripts/seed-file-auth.php`.
-
-This mode is for single-host local development/testing only and is not suitable for production.
+   You can import [`postman_collection.json`](postman_collection.json) into Postman to test all
+   endpoints (`POST /login` automatically saves `accessToken` and `refreshToken`).
 
 ## Configuration
 
@@ -138,10 +114,10 @@ on the server instead.
 | `APP_ENV`, `APP_DEBUG` | Environment name and whether 500 responses include internal error text |
 | `DB_*` | Azure SQL / SQL Server connection settings |
 | `OAUTH_PRIVATE_KEY_PATH`, `OAUTH_PUBLIC_KEY_PATH` | RS256 signing keys (default `storage/keys/*.key`) |
-| `OAUTH_ENCRYPTION_KEY` | Encrypts authorization codes and refresh tokens at rest |
+| `OAUTH_ENCRYPTION_KEY` | Encrypts refresh tokens at rest |
 | `OAUTH_ACCESS_TOKEN_TTL` | Access token lifetime, ISO 8601, default `PT15M` |
 | `OAUTH_REFRESH_TOKEN_TTL` | Refresh token lifetime, ISO 8601, default `PT8H` |
-| `OAUTH_AUTH_CODE_TTL` | Authorization code lifetime, ISO 8601, default `PT10M` |
+| `OAUTH_AUTH_CODE_TTL` | Auth code TTL config, ISO 8601, default `PT10M` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact front-end origins; `*` is rejected |
 | `ERP_USERS_*_COLUMN` | ERP column names for ID, login username, password, active flag |
 | `AUTH_STORAGE` | Auth state backend: `database` (default) or `file` (`local`/`testing` only) |
@@ -151,7 +127,7 @@ on the server instead.
 
 ## Endpoints
 
-All JSON errors from the API use:
+All standard API errors use:
 
 ```json
 {
@@ -165,69 +141,69 @@ All JSON errors from the API use:
 
 Every response includes `X-Request-Id`.
 
-### Public and API routes
+### Public and auth routes
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
+| `GET` | `/` | None | Returns API status and available endpoint paths |
 | `GET` | `/health` | None | Checks database connectivity (`SELECT 1`); exempt from rate limiting |
-| `GET` | `/api/v1/me` | Bearer | Returns the active user for the token |
-| `GET` | `/api/v1/users` | Bearer | Paginated, read-only user list (`id`, `username` only) |
+| `POST` | `/login` | None | 1-step JSON or form login (`user_login` / `username`, `password`, optional `client_id`); returns `token_type`, `expires_in`, `access_token`, `refresh_token`, `user` |
+| `POST` | `/oauth/token` | None | Token refresh (`grant_type=refresh_token`) |
+| `POST` | `/oauth/revoke` | None | RFC 7009 token revocation (`token`, `client_id`, optional `token_type_hint`) |
+
+Tokens are signed with RS256; access tokens last 15 minutes and refresh tokens are rotated and
+last 8 hours. Refresh token replay is rejected, and revocation marks the matching access or
+refresh token as revoked. Failed logins are throttled (`429 too_many_attempts` with `Retry-After`).
+CORS preflight from an allowlisted origin returns `204`; a preflight from a disallowed origin
+returns `403 forbidden_origin`.
+
+### Protected API routes (`Bearer` token required)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/me` | Returns the active user for the bearer token |
+| `GET` | `/api/v1/users` | Paginated, read-only user list (`id`, `username` only) |
+| `GET` | `/api/v1/reports/sales` | Paginated sales report from `sales.[fn_getreport]` |
 
 `/api/*` is GET-only. Any other method returns `405` with `Allow: GET` before authentication.
 Missing or invalid bearer tokens return `401` (`unauthorized` / `invalid_token`). A valid token
 allows access to every data endpoint; there are no roles or scopes.
 
-### OAuth and login routes
+### Query parameters
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/oauth/authorize` | Authorization endpoint; requires PKCE `code_challenge_method=S256` |
-| `GET`, `POST` | `/login` | Session login form (`user_login`, `password`); `POST` is CSRF-protected |
-| `POST` | `/oauth/token` | Token exchange for `authorization_code` and `refresh_token` |
-| `POST` | `/oauth/revoke` | RFC 7009 token revocation (access or refresh token) |
-
-OAuth endpoints return standard OAuth JSON errors (for example `invalid_request`,
-`invalid_client`, `invalid_grant`). Authorization errors that have a validated redirect URI are
-returned as redirects. Tokens are signed with RS256, access tokens last 15 minutes, refresh tokens
-are rotated and last 8 hours. Refresh token replay is rejected, and revocation marks the matching
-access token or refresh token as revoked. CORS preflight from an allowlisted origin returns `204`;
-a preflight from a disallowed origin returns `403 forbidden_origin`.
-
-### Pagination
-
-`GET /api/v1/users?page=1&per_page=25&sort=-id`
+**`GET /api/v1/users?page=1&per_page=25&sort=-id`**
 
 - `page`: positive integer, default `1`
 - `per_page`: `1` to `100`, default `25`
-- `sort`: allowlisted columns only; `id` or `username`, prefix with `-` for descending.
-  Default `-id`. Results always include a unique `id` tiebreaker.
+- `sort`: allowlisted columns only (`id` or `username`), prefix with `-` for descending (default `-id`)
 
-```json
-{
-  "data": [
-    { "id": "42", "username": "jane" }
-  ],
-  "meta": { "page": 1, "per_page": 25, "total": 1, "total_pages": 1 }
-}
-```
+**`GET /api/v1/reports/sales?start_date=2026-01-01&end_date=2026-01-31&page=1&limit=25`**
+
+- `start_date`, `end_date`: required, `YYYY-MM-DD`
+- `page`: positive integer, default `1`
+- `limit`: `1` to `100`, default `25`
+- `sort`: allowlisted columns (`so_id`, `tanggal_so`, `tanggal_si`, `nomor_so`, `nomor_si`,
+  `pelanggan`, `kode_barang`, `nama_barang`, `revenue_netto`), default `so_id`
+- `direction`: `ASC` or `DESC`, default `ASC`
+- `nomor_so`, `nomor_si`, `pelanggan`: optional `LIKE` filters
 
 ## Project layout
 
 ```text
 public/index.php          front controller
 bootstrap/                environment loading, container wiring, middleware pipeline
-config/                   app, database, oauth, erp configuration
-routes/                   api.php (GET endpoints), auth.php (OAuth and login)
-app/Core/                 PSR-7 request/response, router, container, database, session, CSRF
+config/                   app, database, auth, oauth, erp configuration
+routes/                   api.php (GET endpoints), auth.php (status, login, OAuth token/revoke)
+app/Core/                 PSR-7 request/response, router, container, database, dotenv
 app/Auth/                 OAuth repositories/entities, login service, password verifier, revocation
 app/Middleware/           request ID, CORS, error handling, rate limit, method guard, bearer auth
 app/Controllers/          HTTP handling only
 app/Services/             application rules
-app/Repositories/         SQL only (ERP reads and Auth login attempts)
+app/Repositories/         SQL only (ERP reads, sales report, Auth login attempts)
 app/Support/              paginator, logger, rate limiters
 database/scripts/         Auth schema and grants SQL for manual execution
-scripts/generate-keys.php RSA key generation
-storage/                  logs, rate-limit state, keys (git-ignored)
+scripts/                  generate-keys.php, seed-file-auth.php
+storage/                  logs, rate-limit state, keys, local file-auth JSON (git-ignored)
 tests/Unit/               database-free unit tests
 tests/Integration/        opt-in read-only checks against a test database
 ```
@@ -257,18 +233,8 @@ them at production.
 
 ## Security notes
 
-- `.env`, `vendor/`, generated keys, logs and rate-limit state are git-ignored.
+- `.env`, `vendor/`, generated keys, logs, `storage/auth/` and rate-limit state are git-ignored.
 - Passwords, tokens, authorization headers and connection strings are redacted from logs.
 - `APP_DEBUG=false` hides internal error details from 500 responses.
-- Login sessions use `HttpOnly`, `SameSite=Lax` cookies; set `HTTPS`/secure cookies appropriately
-  behind your TLS-terminating proxy.
-- The login form requires a per-session CSRF token and rotates it after successful login.
 - No wildcard CORS origins are accepted.
-- The API writes only to the `[Auth]` schema; ERP and `System` tables are read-only.
-
-## Pending confirmation before real login works
-
-- Verify the SHA-1 password verification (UTF-8 input, unsalted) against a known ERP credential
-- Front-end redirect URIs and CORS origins
-- Confirmation that the `[Auth]` schema may be created in the target database
-- Hosting target and TLS certificate configuration for Azure SQL
+- In database mode, writes go only to the `[Auth]` schema; ERP and `System` tables are read-only.
