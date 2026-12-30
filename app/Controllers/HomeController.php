@@ -23,6 +23,7 @@ final class HomeController
                 'revoke' => '/oauth/revoke',
                 'health' => '/health',
                 'sales_report' => '/api/v1/reports/sales',
+                'bonus_report' => '/api/v1/reports/bonus',
             ],
         ]);
     }

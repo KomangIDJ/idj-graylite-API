@@ -16,6 +16,7 @@ use App\Auth\Repositories\FileRefreshTokenRepository;
 use App\Auth\Repositories\RefreshTokenRepository;
 use App\Auth\Repositories\ScopeRepository;
 use App\Auth\TokenRevocationService;
+use App\Controllers\BonusController;
 use App\Controllers\HealthController;
 use App\Controllers\HomeController;
 use App\Controllers\LoginController;
@@ -24,7 +25,9 @@ use App\Controllers\RevokeController;
 use App\Controllers\TokenController;
 use App\Controllers\UsersController;
 use App\Controllers\SalesController;
+use App\Repositories\BonusRepository;
 use App\Repositories\SalesRepository;
+use App\Services\BonusService;
 use App\Services\SalesService;
 use App\Core\Config;
 use App\Core\Container;
@@ -122,6 +125,18 @@ return static function (Config $config, string $basePath, array $overrides = [])
     $container->singleton(
         SalesController::class,
         static fn (Container $c): SalesController => new SalesController($c->get(SalesService::class))
+    );
+    $container->singleton(
+        BonusRepository::class,
+        static fn (Container $c): BonusRepository => new BonusRepository($c->get(Database::class)->connection())
+    );
+    $container->singleton(
+        BonusService::class,
+        static fn (Container $c): BonusService => new BonusService($c->get(BonusRepository::class))
+    );
+    $container->singleton(
+        BonusController::class,
+        static fn (Container $c): BonusController => new BonusController($c->get(BonusService::class))
     );
 
     $container->singleton(

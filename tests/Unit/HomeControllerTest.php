@@ -22,5 +22,6 @@ final class HomeControllerTest extends TestCase
         self::assertSame('/login', $payload['endpoints']['login']);
         self::assertSame('/oauth/token', $payload['endpoints']['token']);
         self::assertSame('/api/v1/reports/sales', $payload['endpoints']['sales_report']);
+        self::assertSame('/api/v1/reports/bonus', $payload['endpoints']['bonus_report']);
     }
 }

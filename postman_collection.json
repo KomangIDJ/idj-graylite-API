@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Graylite ERP Read API",
-    "description": "Postman collection for Graylite ERP Read API (1-step POST /login -> Bearer token, Refresh, Revoke, Health, Me, Users, Sales Report)",
+    "description": "Postman collection for Graylite ERP Read API (1-step POST /login -> Bearer token, Refresh, Revoke, Health, Me, Users, Sales Report, Bonus Report)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -366,6 +366,73 @@
               ]
             },
             "description": "Queries sales.[fn_getreport] with date range, filters, sorting, and pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Bonus Report (fnGetBonusSummary)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/bonus?year=2026&doc_type=blackbonus&page=1&limit=25&cust_no=&cust_name=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "bonus"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                },
+                {
+                  "key": "doc_type",
+                  "value": "blackbonus"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "25"
+                },
+                {
+                  "key": "cust_no",
+                  "value": ""
+                },
+                {
+                  "key": "cust_name",
+                  "value": ""
+                },
+                {
+                  "key": "sort",
+                  "value": "cust_id",
+                  "disabled": true
+                },
+                {
+                  "key": "direction",
+                  "value": "ASC",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Queries Sales.[fnGetBonusSummary] with year, doc_type (blackbonus|cashback), customer filters, sorting, and pagination."
           },
           "response": []
         }

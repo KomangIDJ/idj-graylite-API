@@ -211,6 +211,7 @@ returns `403 forbidden_origin`.
 | `GET` | `/api/v1/me` | Returns the active user for the bearer token |
 | `GET` | `/api/v1/users` | Paginated, read-only user list (`id`, `username` only) |
 | `GET` | `/api/v1/reports/sales` | Paginated sales report from `sales.[fn_getreport]` |
+| `GET` | `/api/v1/reports/bonus` | Paginated bonus summary from `Sales.[fnGetBonusSummary]` |
 
 `/api/*` is GET-only. Any other method returns `405` with `Allow: GET` before authentication.
 Missing or invalid bearer tokens return `401` (`unauthorized` / `invalid_token`). A valid token
@@ -233,6 +234,17 @@ allows access to every data endpoint; there are no roles or scopes.
   `pelanggan`, `kode_barang`, `nama_barang`, `revenue_netto`), default `so_id`
 - `direction`: `ASC` or `DESC`, default `ASC`
 - `nomor_so`, `nomor_si`, `pelanggan`: optional `LIKE` filters
+
+**`GET /api/v1/reports/bonus?year=2026&doc_type=blackbonus&page=1&limit=25`**
+
+- `year`: required, 4-digit integer (`1900`–`2100`)
+- `doc_type`: required, `blackbonus` (`2`) or `cashback` (`4`)
+- `page`: positive integer, default `1`
+- `limit`: `1` to `100`, default `25`
+- `sort`: allowlisted columns (`cust_id`, `cust_no`, `cust_name`, `target_year`, `actual_year`,
+  `selisih_year`, `actual_q1`, `actual_q2`, `actual_q3`, `actual_q4`), default `cust_id`
+- `direction`: `ASC` or `DESC`, default `ASC`
+- `cust_no`, `cust_name`: optional `LIKE` filters
 
 ## Project layout
 
