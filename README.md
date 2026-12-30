@@ -98,6 +98,53 @@ integration tests still require the extension.
    You can import [`postman_collection.json`](postman_collection.json) into Postman to test all
    endpoints (`POST /login` automatically saves `accessToken` and `refreshToken`).
 
+## Deploying to a VPS (Apache)
+
+1. Copy the project files to the VPS (for example `/var/www/graylite-api`), **excluding** local
+   `.env`, `storage/keys/*`, `storage/logs/*`, `storage/rate_limits/*`, and `storage/auth/*`.
+
+2. Install dependencies on the VPS (or ensure `vendor/` is up to date):
+
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   ```
+
+3. Create a fresh `.env` from `.env.example` with production values (`APP_ENV=production`,
+   `APP_DEBUG=false`, production `DB_*`, `CORS_ALLOWED_ORIGINS`, and a new
+   `OAUTH_ENCRYPTION_KEY`), then generate fresh OAuth signing keys and ensure `storage/` is
+   writable by the web server user (e.g. `www-data`):
+
+   ```bash
+   php scripts/generate-keys.php
+   sudo chown -R www-data:www-data storage
+   chmod 600 storage/keys/private.key
+   ```
+
+   - For multi-instance or standard production deployments, use `AUTH_STORAGE=database` and run the
+     SQL scripts in `database/scripts/` manually.
+   - If running a single-instance VPS with `AUTH_STORAGE=file`, also run
+     `php scripts/seed-file-auth.php`.
+
+4. Enable Apache `mod_rewrite` and point your `VirtualHost` `DocumentRoot` to `public/`
+   (`public/.htaccess` is included to rewrite routes to `public/index.php` and forward the
+   `Authorization` header):
+
+   ```apache
+   <VirtualHost *:80>
+       ServerName api.yourdomain.com
+       DocumentRoot /var/www/graylite-api/public
+
+       <Directory /var/www/graylite-api/public>
+           AllowOverride All
+           Require all granted
+       </Directory>
+   </VirtualHost>
+   ```
+
+   ```bash
+   sudo a2enmod rewrite && sudo systemctl reload apache2
+   ```
+
 ## Configuration
 
 See `.env.example` for all variables. The DSN is fixed to:
